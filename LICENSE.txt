@@ -1,0 +1,23 @@
+Banned Books — Open Censorship Core
+Copyright (c) Banned Books (https://www.banned-books.org).
+
+This dataset is licensed under the Creative Commons Attribution 4.0
+International License (CC-BY-4.0).
+
+You are free to:
+  - Share — copy and redistribute the material in any medium or format
+  - Adapt — remix, transform, and build upon the material for any purpose,
+    even commercially.
+
+Under the following terms:
+  - Attribution — You must give appropriate credit, provide a link to the
+    license, and indicate if changes were made. Suggested credit:
+    "Banned Books — Open Censorship Core, banned-books.org, CC-BY-4.0",
+    citing the Zenodo concept DOI.
+
+Full license text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Note: this CC-BY-4.0 release covers the OPEN censorship core only. The editorial
+prose (descriptions, censorship context), enrichment (ISBNs, covers, author
+bios), and convenience formats (SQLite/JSON) are NOT part of this release and
+remain under the commercial license at https://www.banned-books.org/dataset.

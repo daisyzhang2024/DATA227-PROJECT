@@ -1,0 +1,295 @@
+{
+  "name": "Banned Books — Open Censorship Core",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://www.banned-books.org",
+  "description": "The open, verifiable core of the Banned Books catalogue: structured facts about book bans, restrictions, and challenges, with the reason taxonomy and source citations. Editorial prose, convenience formats (SQLite/JSON), and enrichment (ISBNs, covers, descriptions, bios) are excluded and available in the commercial dataset.",
+  "array_separator": "|",
+  "null_encoding": "empty string",
+  "tables": {
+    "books": {
+      "file": "books.csv",
+      "primary_key": "slug",
+      "description": "One row per documented work.",
+      "columns": {
+        "slug": {
+          "type": "string",
+          "description": "Stable public identifier; the join key used by bans.book_slug and the path segment in /books/{slug}."
+        },
+        "title": {
+          "type": "string",
+          "description": "Canonical (dominant published) title."
+        },
+        "first_published_year": {
+          "type": "integer|null",
+          "description": "Year the work was first published. Can be negative / pre-1000 CE for ancient works."
+        },
+        "original_language": {
+          "type": "string|null",
+          "description": "ISO-ish language code of the original work."
+        },
+        "author_slugs": {
+          "type": "string|null",
+          "description": "Pipe-separated ('|') list of authors.slug for this work. Empty when no author is recorded. Carries the book↔author relationship (no separate join table)."
+        },
+        "is_blanket_works": {
+          "type": "boolean",
+          "description": "true = a stand-in for a ban on ALL works of an author, not a real title. Exclude when counting titles."
+        }
+      }
+    },
+    "authors": {
+      "file": "authors.csv",
+      "primary_key": "slug",
+      "description": "One row per author. Joined from books.author_slugs (pipe-split).",
+      "columns": {
+        "slug": {
+          "type": "string",
+          "description": "Stable public identifier; referenced by books.author_slugs."
+        },
+        "display_name": {
+          "type": "string",
+          "description": "Slug-canonical, Anglo-friendly display form of the name."
+        },
+        "birth_country": {
+          "type": "string|null",
+          "description": "ISO country code of the author’s birth country, where known."
+        },
+        "is_placeholder": {
+          "type": "boolean",
+          "description": "true = aggregate / non-attributable bucket entry (e.g. \"Anonymous\", \"Various Authors\") that groups unrelated works. Filter these out before computing per-author statistics."
+        }
+      }
+    },
+    "bans": {
+      "file": "bans.csv",
+      "primary_key": "ban_id",
+      "description": "One row per documented ban / restriction / challenge EVENT. A single title banned in many US school districts produces many rows (see the district-vs-aggregate note in the data descriptor).",
+      "columns": {
+        "ban_id": {
+          "type": "string",
+          "description": "Surrogate row key (UUID). Join key for ban_reasons.ban_id and ban_sources.ban_id."
+        },
+        "book_slug": {
+          "type": "string",
+          "description": "Foreign key → books.slug."
+        },
+        "country_code": {
+          "type": "string",
+          "description": "Foreign key → countries.code. Includes defunct states (USSR, East Germany, etc.)."
+        },
+        "year_started": {
+          "type": "integer|null",
+          "description": "Year the ban took effect, where known."
+        },
+        "year_ended": {
+          "type": "integer|null",
+          "description": "Year the ban was lifted; empty if still in force or unknown."
+        },
+        "action_type": {
+          "type": "string",
+          "description": "One of banned, restricted, challenged (banned dominates; challenged is rare)."
+        },
+        "status": {
+          "type": "string",
+          "description": "One of active, historical, rescinded. (rescinded = a ban formally lifted in a later year — see year_ended. A handful of rows with indeterminate status=\"unclear\" exist in the live catalogue but are withheld from this open export.)"
+        },
+        "scope": {
+          "type": "string|null",
+          "description": "Scope slug (e.g. school, government, prison) resolved from the scopes taxonomy. Empty if unscoped."
+        }
+      }
+    },
+    "ban_reasons": {
+      "file": "ban_reasons.csv",
+      "description": "Many-to-many: the structured reason taxonomy applied to each ban. Zero or more rows per ban.",
+      "columns": {
+        "ban_id": {
+          "type": "string",
+          "description": "Foreign key → bans.ban_id."
+        },
+        "reason_slug": {
+          "type": "string",
+          "description": "Stable taxonomy slug (e.g. lgbtq, political, religious, sexual-content)."
+        },
+        "reason_label": {
+          "type": "string",
+          "description": "Human-readable English label for the reason slug."
+        }
+      }
+    },
+    "ban_sources": {
+      "file": "ban_sources.csv",
+      "description": "Many-to-many: the source citation(s) backing each ban, denormalised onto the ban. Zero or more rows per ban.",
+      "columns": {
+        "ban_id": {
+          "type": "string",
+          "description": "Foreign key → bans.ban_id."
+        },
+        "source_name": {
+          "type": "string",
+          "description": "Name of the source (e.g. \"PEN America Index of School Book Bans\")."
+        },
+        "source_url": {
+          "type": "string|null",
+          "description": "URL of the source document."
+        },
+        "source_type": {
+          "type": "string|null",
+          "description": "Category of source (advocacy index, news, government record, encyclopaedia, etc.)."
+        },
+        "verification_status": {
+          "type": "string|null",
+          "description": "One of verified (URL works and archived), pending (archive attempt failed), broken (URL 4xx/5xx), unverified (never attempted). Empty on rows pre-dating the verification pipeline."
+        },
+        "accessed_at": {
+          "type": "string|null",
+          "description": "ISO date the source was last accessed/verified."
+        },
+        "locator": {
+          "type": "string|null",
+          "description": "In-source locator (page, row, entry id) pinpointing the citation within source_url."
+        }
+      }
+    },
+    "countries": {
+      "file": "countries.csv",
+      "primary_key": "code",
+      "description": "Country lookup. Referenced by bans.country_code.",
+      "columns": {
+        "code": {
+          "type": "string",
+          "description": "Country code (ISO 3166-1 alpha-2 where applicable; custom codes for defunct states)."
+        },
+        "name_en": {
+          "type": "string",
+          "description": "English country name."
+        }
+      }
+    },
+    "register_lists": {
+      "file": "register_lists.csv",
+      "primary_key": "slug",
+      "description": "Very large official ban lists kept as a register instead of as book records. Their entries are NOT books and are not counted in books.csv.",
+      "columns": {
+        "slug": {
+          "type": "string",
+          "description": "Stable identifier; path segment in /registers/{slug}."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the list in its original language."
+        },
+        "title_en": {
+          "type": "string|null",
+          "description": "English title."
+        },
+        "issuer": {
+          "type": "string",
+          "description": "Authority that issued the list."
+        },
+        "country_code": {
+          "type": "string",
+          "description": "countries.code of the issuing jurisdiction."
+        },
+        "year_start": {
+          "type": "integer",
+          "description": "Year of the (first) edition."
+        },
+        "year_end": {
+          "type": "integer|null",
+          "description": "Year of the last supplement, if any."
+        },
+        "framing": {
+          "type": "string",
+          "description": "denazification | repression | religious | other — why the list existed."
+        },
+        "source_name": {
+          "type": "string",
+          "description": "The source the entries were taken from."
+        },
+        "source_url": {
+          "type": "string",
+          "description": "URL of that source."
+        }
+      }
+    },
+    "register_entries": {
+      "file": "register_entries.csv",
+      "primary_key": "entry_id",
+      "description": "One row per entry of a register list, as printed.",
+      "columns": {
+        "entry_id": {
+          "type": "integer",
+          "description": "Stable entry identifier."
+        },
+        "list_slug": {
+          "type": "string",
+          "description": "register_lists.slug."
+        },
+        "edition": {
+          "type": "string",
+          "description": "Edition or supplement the entry appears in."
+        },
+        "kind": {
+          "type": "string",
+          "description": "book | blanket (all works of an author) | group (a whole category) | periodical | rescission (ban lifted)."
+        },
+        "printed_author": {
+          "type": "string|null",
+          "description": "Author as printed (historical spelling / Latin form / OCR)."
+        },
+        "author_display": {
+          "type": "string|null",
+          "description": "Normalised author name where known."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title as printed."
+        },
+        "imprint": {
+          "type": "string|null",
+          "description": "Place/publisher/year note as printed."
+        },
+        "pub_year": {
+          "type": "integer|null",
+          "description": "Publication year, when the list gives one."
+        },
+        "ban_year": {
+          "type": "integer|null",
+          "description": "Year of the decree for this entry, when given."
+        },
+        "note": {
+          "type": "string|null",
+          "description": "Free-text note from the list."
+        },
+        "printed_page": {
+          "type": "integer|null",
+          "description": "Printed page in the source."
+        },
+        "locator": {
+          "type": "string|null",
+          "description": "Human-readable locator in the source."
+        },
+        "source_url": {
+          "type": "string|null",
+          "description": "Entry-level source URL; empty = the list source_url applies."
+        },
+        "matched_book_slug": {
+          "type": "string|null",
+          "description": "books.slug when the same work is also documented as a book."
+        }
+      }
+    }
+  },
+  "joins": [
+    "books.author_slugs (pipe-split) → authors.slug",
+    "bans.book_slug → books.slug",
+    "bans.country_code → countries.code",
+    "register_entries.list_slug → register_lists.slug",
+    "register_entries.matched_book_slug → books.slug",
+    "ban_reasons.ban_id → bans.ban_id",
+    "ban_sources.ban_id → bans.ban_id"
+  ],
+  "counting_doctrine": "Rank on DISTINCT books or DISTINCT countries, never on raw ban-row counts. bans.csv contains one row per event; US titles appear many times because each school-district removal is a separate event, which inflates raw row counts ~2-3x relative to distinct titles. See the data descriptor for the full distinct-books-vs-raw-events explanation."
+}
